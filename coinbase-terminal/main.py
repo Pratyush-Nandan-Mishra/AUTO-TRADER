@@ -16,58 +16,61 @@ async def main():
 
         print("Connected successfully!")
 
+        # Subscribe to BTC-USD market trades
         subscription = {
             "type": "subscribe",
             "product_ids": ["BTC-USD"],
-            "channel": "ticker"
+            "channel": "market_trades"
         }
 
         await ws.send(json.dumps(subscription))
 
-        print("Subscribed to BTC-USD\n")
+        print("Subscribed to BTC-USD market trades\n")
 
-        print("=" * 75)
-        print("       COINBASE LIVE MARKET DATA")
-        print("=" * 75)
+        print("=" * 80)
+        print("             COINBASE LIVE TRADE MONITOR")
+        print("=" * 80)
 
+        # Continuously receive trade messages
         async for message in ws:
 
             data = json.loads(message)
 
-            # Ignore messages that are not ticker events
-            if data.get("channel") != "ticker":
+            # Process only market trade messages
+            if data.get("channel") != "market_trades":
                 continue
 
-            # Extract ticker information
+            # Extract events
             for event in data.get("events", []):
 
-                for ticker in event.get("tickers", []):
+                event_type = event.get("type", "unknown")
 
-                    price = Decimal(ticker["price"])
-                    bid = Decimal(ticker["best_bid"])
-                    ask = Decimal(ticker["best_ask"])
+                for trade in event.get("trades", []):
 
-                    bid_quantity = Decimal(
-                        ticker["best_bid_quantity"]
-                    )
+                    # Extract trade information
+                    trade_id = trade["trade_id"]
+                    product = trade["product_id"]
 
-                    ask_quantity = Decimal(
-                        ticker["best_ask_quantity"]
-                    )
+                    price = Decimal(trade["price"])
+                    size = Decimal(trade["size"])
 
-                    spread = ask - bid
+                    side = trade["side"]
+                    trade_time = trade["time"]
 
+                    # Calculate transaction value
+                    trade_value = price * size
+
+                    # Display trade
                     print(f"""
-Time       : {data.get('timestamp')}
-Product    : {ticker['product_id']}
+Trade ID   : {trade_id}
+Product    : {product}
+Time       : {trade_time}
+Event      : {event_type}
 Price      : ${price:,.2f}
-Best Bid   : ${bid:,.2f}
-Best Ask   : ${ask:,.2f}
-Spread     : ${spread:,.2f}
-Bid Qty    : {bid_quantity}
-Ask Qty    : {ask_quantity}
-Sequence   : {data.get('sequence_num')}
-{"-" * 75}
+Quantity   : {size} BTC
+Side       : {side} (MAKER)
+Value      : ${trade_value:,.2f}
+{"-" * 80}
 """)
 
 
@@ -77,4 +80,4 @@ if __name__ == "__main__":
         asyncio.run(main())
 
     except KeyboardInterrupt:
-        print("\nMarket data connection stopped.")
+        print("\nTrade monitoring stopped.")
