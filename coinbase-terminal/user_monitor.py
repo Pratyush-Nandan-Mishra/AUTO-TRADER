@@ -50,7 +50,13 @@ def main():
         print("Connection error:", error)
 
     finally:
-        client.close()
+        try:
+            client.close()
+        except KeyboardInterrupt:
+            pass
+        except Exception as error:
+            print("Shutdown warning:", error)
+
         print("Disconnected from Coinbase.")
 
 
