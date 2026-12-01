@@ -1,0 +1,318 @@
+COINBASE AUTO-TRADER PROJECT
+DAY 1 — SETUP, LIVE DATA & TERMINAL
+Date: 1 December 2026
+
+============================================================
+1. DAY 1 OBJECTIVES
+============================================================
+
+Today we:
+- Set up the Python project and virtual environment.
+- Installed the Coinbase Advanced Trade Python SDK and WebSocket library.
+- Configured a Coinbase CDP API key securely.
+- Retrieved account information and the INR wallet balance using REST.
+- Retrieved recent trade fills (currently none).
+- Connected to Coinbase's public WebSocket for live BTC-USD and ETH-USD ticker data.
+- Connected to the authenticated user WebSocket to monitor account/order events.
+- Tested the public Level 2 order-book feed separately.
+- Combined account data, ticker data, private user events and order-book data in terminal.py.
+- Fixed the Level 2 channel-name typo and increased the WebSocket message-size limit.
+- Added dashboard render throttling to reduce screen flicker.
+
+No trades were placed. The project is currently a read/monitoring application.
+
+============================================================
+2. PROJECT STRUCTURE
+============================================================
+
+coinbase-terminal/
+|
+|-- venv/                       Python virtual environment (generated)
+|-- secrets/
+|   |-- cdp_api_key.json        Coinbase API key file (NEVER share or commit)
+|
+|-- main.py                     Public ticker WebSocket test
+|-- account_check.py            REST account/balance check
+|-- user_monitor.py             Authenticated user WebSocket test
+|-- trade_history.py            Recent fills check
+|-- level2_test.py              Standalone Level 2 feed test
+|-- terminal.py                 Combined terminal dashboard
+|-- .gitignore                  Excludes secrets and generated files
+
+The exact set of files may vary if the project is reorganized later.
+
+============================================================
+3. REQUIREMENTS
+============================================================
+
+Install:
+- Python 3.11 or newer (the project was run with Python 3.13).
+- Internet connection.
+- A Coinbase account and a Coinbase Advanced Trade/CDP API key
+  with read/view permissions sufficient for the endpoints used.
+
+Do not enable trading or transfer permissions for this monitoring
+project. Never paste API secrets into source code, chat, or Git.
+
+============================================================
+4. CREATE THE PROJECT FROM SCRATCH
+============================================================
+
+A. Create and enter the project directory
+
+Windows PowerShell:
+
+    mkdir coinbase-terminal
+    cd coinbase-terminal
+
+macOS / Linux:
+
+    mkdir coinbase-terminal
+    cd coinbase-terminal
+
+B. Create a virtual environment
+
+Windows PowerShell:
+
+    py -m venv venv
+    .\venv\Scripts\Activate.ps1
+
+If PowerShell blocks activation, use this for the current
+PowerShell session, then activate again:
+
+    Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+    .\venv\Scripts\Activate.ps1
+
+macOS / Linux:
+
+    python3 -m venv venv
+    source venv/bin/activate
+
+When activated, the terminal prompt normally begins with (venv).
+
+C. Upgrade pip and install packages
+
+Windows:
+
+    python -m pip install --upgrade pip
+    python -m pip install coinbase-advanced-py websockets
+
+macOS / Linux:
+
+    python -m pip install --upgrade pip
+    python -m pip install coinbase-advanced-py websockets
+
+D. Create the secrets folder
+
+All systems:
+
+    mkdir secrets
+
+Place the downloaded Coinbase CDP API key JSON file here and
+name it:
+
+    secrets/cdp_api_key.json
+
+The code currently expects this exact relative path:
+
+    KEY_FILE = "secrets/cdp_api_key.json"
+
+Do not include the key JSON file in source control or share it.
+
+E. Create .gitignore
+
+Create a file named .gitignore in the project root with:
+
+    venv/
+    secrets/
+    .env
+    __pycache__/
+    *.pyc
+
+This prevents the virtual environment, credentials and Python
+cache files from being committed accidentally.
+
+============================================================
+5. RUNNING THE PROJECT
+============================================================
+
+Every time you open a new terminal or system session, enter the
+project folder and activate the virtual environment first.
+
+Windows PowerShell:
+
+    cd path\to\coinbase-terminal
+    .\venv\Scripts\Activate.ps1
+
+macOS / Linux:
+
+    cd /path/to/coinbase-terminal
+    source venv/bin/activate
+
+Then run the combined application:
+
+    python terminal.py
+
+Stop it safely with:
+
+    Ctrl + C
+
+To run the individual tests:
+
+    python main.py
+    python account_check.py
+    python user_monitor.py
+    python trade_history.py
+    python level2_test.py
+
+The individual scripts are optional diagnostics; terminal.py is
+the combined dashboard.
+
+============================================================
+6. WHAT EACH COMPONENT DOES
+============================================================
+
+PUBLIC TICKER FEED
+- Connects to:
+  wss://advanced-trade-ws.coinbase.com
+- Subscribes to the ticker channel for BTC-USD and ETH-USD.
+- Receives market prices, best bid and best ask.
+
+LEVEL 2 ORDER BOOK
+- Subscribes to the level2 channel.
+- Coinbase sends order-book messages on the l2_data channel.
+- The first snapshot initializes the local book.
+- Later updates replace the quantity at a price level.
+- A new_quantity of zero removes that price level.
+- The dashboard displays the five highest bids and five lowest asks,
+  plus top-five-level depth and book imbalance.
+
+PRIVATE USER FEED
+- Uses the Coinbase SDK WSUserClient.
+- Subscribes to the authenticated user channel.
+- Receives account/order activity events.
+- The initial snapshot showed zero open orders.
+
+REST ACCOUNT DATA
+- Uses RESTClient with the local API key file.
+- Reads account balances and recent fills.
+- On Day 1, the INR wallet balance returned was Rs. 100.
+- Recent fills returned zero.
+
+DASHBOARD
+- Displays INR balance, recent fills, BTC-USD and ETH-USD market
+  data, BTC-USD order book, personal user events and connection status.
+
+============================================================
+7. DAY 1 BUG FIXES AND IMPORTANT SETTINGS
+============================================================
+
+A. Level 2 channel name
+
+Incorrect:
+
+    elif channel == "12_data":
+
+Correct:
+
+    elif channel == "l2_data":
+
+The first character is a lowercase letter "l", not the number "1".
+
+B. Large order-book snapshot
+
+The standalone Level 2 test received a snapshot containing
+approximately 37,935 updates. The combined WebSocket connection
+must allow large messages.
+
+Use:
+
+    async with websockets.connect(
+        WS_URL,
+        ping_interval=20,
+        ping_timeout=20,
+        open_timeout=15,
+        max_size=None
+    ) as ws:
+
+C. Dashboard flicker / render throttling
+
+The dashboard was initially redrawn after every incoming event.
+High-frequency order-book updates made the screen flicker.
+
+Add this configuration value:
+
+    RENDER_INTERVAL = 0.5
+
+This sets the dashboard refresh interval to 500 milliseconds
+(about two refreshes per second).
+
+The main loop should continue processing queued market and user
+events, but call render_dashboard() only when the interval has
+elapsed. Data processing should not be limited to two updates
+per second.
+
+============================================================
+8. USEFUL COMMANDS
+============================================================
+
+Check Python:
+
+    python --version
+
+Check pip:
+
+    python -m pip --version
+
+Check installed packages:
+
+    python -m pip list
+
+Install packages from a saved requirements file (if one is
+created in a later session):
+
+    python -m pip install -r requirements.txt
+
+Save the current environment's package versions:
+
+    python -m pip freeze > requirements.txt
+
+Deactivate the virtual environment:
+
+    deactivate
+
+Git safety check before committing:
+
+    git status
+
+Never commit secrets/cdp_api_key.json or any API credential.
+
+============================================================
+9. DAY 1 RESULT
+============================================================
+
+Completed:
+- Python environment and dependencies installed.
+- Coinbase REST account check succeeded.
+- INR wallet balance retrieved: Rs. 100.
+- Recent fills check succeeded: no executed fills found.
+- Authenticated user WebSocket connected and delivered its
+  initial snapshot.
+- Standalone public Level 2 test successfully received a snapshot
+  and subsequent updates.
+- Combined terminal implemented.
+- Level 2 channel typo and large-message configuration identified
+  and corrected.
+- Dashboard refresh interval set to 500 ms to reduce flicker.
+
+Current scope:
+Read-only market and account monitoring. No order placement,
+cancellation, deposits or withdrawals have been implemented.
+
+NEXT SESSION
+- Run terminal.py and verify both public and private connections.
+- Confirm BTC-USD order-book display remains stable.
+- Verify ETH-USD ticker data and consider adding its order book.
+- Review performance and error handling before adding strategy logic.
+
+END OF DAY 1
