@@ -19,6 +19,8 @@ WS_URL = "wss://advanced-trade-ws.coinbase.com"
 
 PRODUCTS = ["BTC-USD", "ETH-USD"]
 
+RENDER_INTERVAL = 0.5  # Dashboard refresh interval (500 ms)
+
 
 # ==========================================
 # APPLICATION STATE
